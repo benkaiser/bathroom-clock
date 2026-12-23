@@ -6,6 +6,7 @@ import path from 'path';
 import { exec, execSync } from 'child_process';
 const nocache = require("nocache");
 import { Agent } from 'undici';
+import { isVisibleCalendarEvent } from './calendar';
 
 dotenv.config();
 console.log(process.env.ICAL_URL_1);
@@ -102,8 +103,7 @@ app.get('/events', async (_, res) => {
           location: o.item.location,
           summary: o.item.summary
         }));
-        const defaultFilter = (e: any) => e.location !== '[routine]' && !e.summary.includes('OOF');
-        const allEvents = [].concat(mappedEvents, mappedOccurrences).filter(defaultFilter);
+        const allEvents = [].concat(mappedEvents, mappedOccurrences).filter(isVisibleCalendarEvent);
         finalEvents = finalEvents.concat(allEvents);
       } catch (e) {
         console.error(`Failed to parse iCal for ${result.url}:`, e);
