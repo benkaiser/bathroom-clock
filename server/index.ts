@@ -149,7 +149,7 @@ app.get('/home', async (_, res) => {
   const entities = [
     { key: 'battery', id: 'sensor.foxess_bat_soc1', label: 'Home Battery', unit: '%' },
     { key: 'ev', id: 'sensor.ev9_ev_battery_level', label: 'EV9 Battery', unit: '%' },
-    { key: 'pool', id: 'sensor.pool_heat_pump_temperature', label: 'Pool Temp', unit: '°C' },
+    { key: 'pool', id: 'sensor.residential_pool_hp_water_inlet_temp', label: 'Pool Temp', unit: '°C' },
   ];
   try {
     const results = await Promise.all(
