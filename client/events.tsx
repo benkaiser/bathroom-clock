@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import * as React from 'react';
+import { groupCalendarEvents, isAllDay } from './calendar';
 
 interface IEvent {
   startDate: string;
@@ -19,7 +20,6 @@ const EVENTS_INTERVAL = 1000 * 60 * 60; // hourly
 const ERROR_RETRY_INTERVAL = 1000 * 60; // 1 minute
 const SCROLL_SPEED = 0.5; // pixels per frame
 const SCROLL_PAUSE_MS = 3000; // pause at top and bottom
-const ALL_DAY_SECONDS = 86400;
 const PIXELS_PER_HOUR = 40; // height scaling for timeline blocks
 const MIN_BLOCK_HEIGHT = 38; // minimum block height so text is visible
 const OVERLAP_INDENT = 12; // px indent for each overlap layer
@@ -35,14 +35,6 @@ const BLOCK_COLORS = [
   'rgba(180, 120, 140, 0.25)',
   'rgba(100, 180, 200, 0.25)',
 ];
-
-function isAllDay(event: IEvent): boolean {
-  if (event.duration === ALL_DAY_SECONDS) return true;
-  const start = new Date(event.startDate);
-  const end = new Date(event.endDate);
-  const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-  return hours >= 23;
-}
 
 function formatShortTime(date: dayjs.Dayjs): string {
   const m = date.minute();
@@ -138,6 +130,8 @@ export default class Events extends React.Component<{}, IEventsState> {
   private animationId: number | null = null;
   private scrollDirection: 'down' | 'up' = 'down';
   private pauseTimeout: ReturnType<typeof setTimeout> | null = null;
+  private eventsInterval: ReturnType<typeof setInterval> | null = null;
+  private midnightTimeout: ReturnType<typeof setTimeout> | null = null;
 
   constructor(props: {}) {
     super(props);
@@ -149,15 +143,18 @@ export default class Events extends React.Component<{}, IEventsState> {
 
   componentDidMount() {
     this.updateEvents();
-    setInterval(() => {
+    this.eventsInterval = setInterval(() => {
       this.updateEvents();
     }, EVENTS_INTERVAL);
+    this.scheduleMidnightRefresh();
     this.startAutoScroll();
   }
 
   componentWillUnmount() {
     if (this.animationId) cancelAnimationFrame(this.animationId);
     if (this.pauseTimeout) clearTimeout(this.pauseTimeout);
+    if (this.eventsInterval) clearInterval(this.eventsInterval);
+    if (this.midnightTimeout) clearTimeout(this.midnightTimeout);
   }
 
   componentDidUpdate() {
@@ -166,6 +163,16 @@ export default class Events extends React.Component<{}, IEventsState> {
 
   startAutoScroll() {
     this.checkAndStartScroll();
+  }
+
+  scheduleMidnightRefresh() {
+    const now = dayjs();
+    const untilMidnight = now.add(1, 'day').startOf('day').valueOf() - now.valueOf() + 1000;
+    this.midnightTimeout = setTimeout(() => {
+      this.forceUpdate();
+      this.updateEvents();
+      this.scheduleMidnightRefresh();
+    }, untilMidnight);
   }
 
   checkAndStartScroll() {
@@ -250,24 +257,41 @@ export default class Events extends React.Component<{}, IEventsState> {
     );
   }
 
+  renderDayEvents(events: IEvent[]) {
+    if (events.length === 0) return null;
+    const allDay = events.filter(isAllDay);
+    const timed = events.filter(e => !isAllDay(e));
+
+    return (
+      <React.Fragment>
+        {allDay.length > 0 && (
+          <div className='allDaySection'>
+            {allDay.map(item => (
+              <span key={item.id || item.summary} className='allDayChip'>{item.summary}</span>
+            ))}
+          </div>
+        )}
+        {this.renderTimeline(timed)}
+      </React.Fragment>
+    );
+  }
+
   render() {
     if (this.state.error) {
       return <div>Failed to fetch events, trying again shortly</div>
     }
     if (this.state.data) {
-      const allDay = this.state.data.filter(isAllDay);
-      const timed = this.state.data.filter(e => !isAllDay(e));
+      const { today, tomorrow } = groupCalendarEvents(this.state.data);
 
       return <div className='eventsContainer' ref={this.containerRef}>
         <div className='eventTiles' key={this.state.responseKey}>
-          {allDay.length > 0 && (
-            <div className='allDaySection'>
-              {allDay.map(item => (
-                <span key={item.id || item.summary} className='allDayChip'>{item.summary}</span>
-              ))}
+          {this.renderDayEvents(today)}
+          {tomorrow.length > 0 && (
+            <div className='daySeparator' role='separator' aria-label='Tomorrow'>
+              <span>Tomorrow</span>
             </div>
           )}
-          {this.renderTimeline(timed)}
+          {this.renderDayEvents(tomorrow)}
         </div>
       </div>;
     }

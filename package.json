@@ -10,7 +10,7 @@
     "client-build": "esbuild client/index.jsx --bundle --outfile=static/bundle.js",
     "dev-server": "nodemon -T server/index.ts",
     "dev-client-build": "npm run client-build -- --watch",
-    "test": "node -r ts-node/register/transpile-only --test server/*.test.cjs"
+    "test": "node -r ts-node/register/transpile-only --test server/*.test.cjs client/*.test.cjs"
   },
   "repository": {
     "type": "git",
