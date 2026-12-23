@@ -87,7 +87,7 @@ app.get('/events', async (_, res) => {
       try {
         const icalExpander = new IcalExpander({ ics: result.text, maxIterations: 100 });
         const events = icalExpander.between(oneHourAgo, tomorrow);
-        const mappedEvents = events.events.map((e: any) => ({
+        const mappedEvents = events.events.filter(isVisibleCalendarEvent).map((e: any) => ({
           id: e.uid,
           startDate: e.startDate.toJSDate(),
           endDate: e.endDate.toJSDate(),
@@ -95,7 +95,7 @@ app.get('/events', async (_, res) => {
           location: e.location,
           summary: e.summary
         }));
-        const mappedOccurrences = events.occurrences.map((o: any) => ({
+        const mappedOccurrences = events.occurrences.filter((o: any) => isVisibleCalendarEvent(o.item)).map((o: any) => ({
           id: o.uid,
           startDate: o.startDate.toJSDate(),
           endDate: o.endDate.toJSDate(),
@@ -103,7 +103,7 @@ app.get('/events', async (_, res) => {
           location: o.item.location,
           summary: o.item.summary
         }));
-        const allEvents = [].concat(mappedEvents, mappedOccurrences).filter(isVisibleCalendarEvent);
+        const allEvents = [].concat(mappedEvents, mappedOccurrences);
         finalEvents = finalEvents.concat(allEvents);
       } catch (e) {
         console.error(`Failed to parse iCal for ${result.url}:`, e);
