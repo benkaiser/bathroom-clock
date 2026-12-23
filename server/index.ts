@@ -258,8 +258,7 @@ if (rpio || orangePiGpio) {
     offTimeout = setTimeout(turnOffMonitor, offDelay());
   }
 
-  const MOTION_THRESHOLD = 1; // trigger on any motion reading
-  let consecutiveMotionCount = 0;
+  let lastMotion: boolean = false;
 
   if (useRaspberryPi) {
     // Raspberry Pi GPIO (synchronous)
@@ -267,14 +266,10 @@ if (rpio || orangePiGpio) {
       const motion = rpio.read(MOTION_PIN);
       // uncomment to see raw pin values
       // console.log('Read value: ' + motion);
-      if (motion) {
-        consecutiveMotionCount++;
-        if (consecutiveMotionCount >= MOTION_THRESHOLD) {
-          onMotion();
-        }
-      } else {
-        consecutiveMotionCount = 0;
+      if (motion !== lastMotion && motion) {
+        onMotion();
       }
+      lastMotion = motion;
     }, 1000);
   } else {
     // Orange Pi GPIO (asynchronous)
@@ -283,14 +278,10 @@ if (rpio || orangePiGpio) {
         const motion = Number(await orangePiGpio.read());
         // uncomment to see raw pin values
         // console.log('Read value: ' + motion);
-        if (motion) {
-          consecutiveMotionCount++;
-          if (consecutiveMotionCount >= MOTION_THRESHOLD) {
-            onMotion();
-          }
-        } else {
-          consecutiveMotionCount = 0;
+        if (motion !== lastMotion && motion) {
+          onMotion();
         }
+        lastMotion = motion;
       } catch (error) {
         console.error('Error reading Orange Pi GPIO pin:', error);
       }
